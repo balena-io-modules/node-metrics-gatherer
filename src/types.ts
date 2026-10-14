@@ -14,14 +14,20 @@ export interface CustomParams {
 	aggregator?: Aggregator;
 }
 
-export interface MetricsMap<T extends string = string> {
-	gauge: { [name: string]: prometheus.Gauge<T> };
-	counter: { [name: string]: prometheus.Counter<T> };
-	histogram: { [name: string]: prometheus.Histogram<T> };
-	summary: { [name: string]: prometheus.Summary<T> };
+export interface MetricInstances<T extends string = string> {
+	gauge: prometheus.Gauge<T>;
+	counter: prometheus.Counter<T>;
+	histogram: prometheus.Histogram<T>;
+	summary: prometheus.Summary<T>;
 }
 
-export type Kind = keyof MetricsMap;
+export type Kind = keyof MetricInstances;
+
+// `Map`s rather than plain objects, so that metric names such as `constructor`
+// or `__proto__` can't collide with `Object.prototype` properties
+export type MetricsMap<T extends string = string> = {
+	[K in Kind]: Map<string, MetricInstances<T>[K]>;
+};
 
 export interface MetricsMeta {
 	kind: Kind;
