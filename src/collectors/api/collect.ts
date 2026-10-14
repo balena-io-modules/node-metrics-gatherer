@@ -12,35 +12,33 @@ export const collectAPIMetrics = (
 
 	// it may be necessary to modify the request object in various ways, this can
 	// be done in this function. For example, a `_metrics_gatherer` object is
-	// added to req and req.connection for the purposes of metrics observing functions
+	// added to req and req.socket for the purposes of metrics observing functions
 	const modifyReq = (req: Request) => {
 		req._metrics_gatherer = {
 			labels: {},
 		};
-		req.connection._metrics_gatherer ??= {};
+		req.socket._metrics_gatherer ??= {};
 	};
 
 	// A specific sequence of steps is used to keep track of the changing values of
-	// req.connection.bytesRead and req.connection.bytesWritten
+	// req.socket.bytesRead and req.socket.bytesWritten
 	//
 	// These two quantities are observed when the request arrives and when it
 	// has finished to subtract the difference, rather than simply observing them
 	// when the request has finished, because the net.Socket objects (as
-	// `.connection` on Request objects) are re-used by express, and so
-	// connection.bytesRead will, at the very start of the request, give us the
+	// `.socket` on Request objects) are re-used by express, and so
+	// socket.bytesRead will, at the very start of the request, give us the
 	// bytesRead/bytesWritten by the last request to use the same net.Socket object.
 	const observeBytesRW = (req: Request): ((labels: LabelSet) => void) => {
-		const bytesReadPreviously =
-			req.connection._metrics_gatherer!.bytesRead ?? 0;
+		const bytesReadPreviously = req.socket._metrics_gatherer!.bytesRead ?? 0;
 		const bytesWrittenPreviously =
-			req.connection._metrics_gatherer!.bytesWritten ?? 0;
+			req.socket._metrics_gatherer!.bytesWritten ?? 0;
 		return (labels) => {
-			const bytesReadDelta = req.connection.bytesRead - bytesReadPreviously;
+			const bytesReadDelta = req.socket.bytesRead - bytesReadPreviously;
 			const bytesWrittenDelta =
-				req.connection.bytesWritten - bytesWrittenPreviously;
-			req.connection._metrics_gatherer!.bytesRead = req.connection.bytesRead;
-			req.connection._metrics_gatherer!.bytesWritten =
-				req.connection.bytesWritten;
+				req.socket.bytesWritten - bytesWrittenPreviously;
+			req.socket._metrics_gatherer!.bytesRead = req.socket.bytesRead;
+			req.socket._metrics_gatherer!.bytesWritten = req.socket.bytesWritten;
 			metrics.histogram('api_bytes_read', bytesReadDelta, labels);
 			metrics.histogram('api_bytes_written', bytesWrittenDelta, labels);
 		};
