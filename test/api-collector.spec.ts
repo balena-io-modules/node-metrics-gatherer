@@ -17,8 +17,8 @@ describe('API metrics', () => {
 		.post('/echo', (req: express.Request, res: express.Response) => {
 			res.send(req.body);
 		});
-	const server = app.listen(process.env.PORT ?? 3001);
 
+	// listens on an ephemeral port, kept open across the tests
 	const requester = chai.request(app).keepOpen();
 
 	beforeEach(() => {
@@ -27,7 +27,7 @@ describe('API metrics', () => {
 
 	after(() => {
 		metrics.clear();
-		server.close();
+		requester.close();
 	});
 
 	it('should report all metrics after 1 request', async () => {
