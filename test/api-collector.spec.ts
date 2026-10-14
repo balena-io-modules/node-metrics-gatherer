@@ -38,7 +38,7 @@ describe('API metrics', () => {
 		expect(res).to.have.status(200);
 		const output = await metrics.output();
 		const metricsRegexps = [
-			/api_arrival_total{state="completed",statusCode="200"} 1/,
+			/^api_arrival_total 1$/m,
 			/api_bytes_read_bucket{le="\+Inf",state="completed",statusCode="200"} 1/,
 			/api_bytes_written_bucket{le="\+Inf",state="completed",statusCode="200"} 1/,
 			/api_latency_milliseconds_count{state="completed",statusCode="200"} 1/,
@@ -46,5 +46,25 @@ describe('API metrics', () => {
 		for (const re of metricsRegexps) {
 			expect(re.test(output)).to.be.true;
 		}
+	});
+
+	it('should not label all arrivals with the outcome of the first request', async () => {
+		const notFound = await requester.get('/not-found');
+		expect(notFound).to.have.status(404);
+		for (let i = 0; i < 2; i++) {
+			const res = await requester
+				.post('/echo')
+				.type('json')
+				.send({ hello: 'world' });
+			expect(res).to.have.status(200);
+		}
+		const output = await metrics.output();
+		expect(output).to.match(/^api_arrival_total 3$/m);
+		expect(output).to.match(
+			/^api_latency_milliseconds_count{state="completed",statusCode="404"} 1$/m,
+		);
+		expect(output).to.match(
+			/^api_latency_milliseconds_count{state="completed",statusCode="200"} 2$/m,
+		);
 	});
 });
