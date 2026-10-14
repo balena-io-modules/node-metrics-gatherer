@@ -39,4 +39,4 @@ export interface MetricsMetaMap {
 	[name: string]: MetricsMeta;
 }
 
-export type AuthTestFunc = (req: express.Request) => boolean;
+export type AuthTestFunc = (req: express.Request) => boolean | Promise<boolean>;
