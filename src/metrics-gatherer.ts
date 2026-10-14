@@ -1,9 +1,7 @@
 import type express from 'express';
 import prometheus from '@prometheus-io/client';
 
-import Debug from 'debug';
-const debug = Debug('node-metrics-gatherer');
-
+import { debug } from './config.ts';
 import { collectAPIMetrics } from './collectors/api/collect.ts';
 
 import type {
