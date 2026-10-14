@@ -109,19 +109,19 @@ export class MetricsGatherer {
 	// increment a counter or gauge
 	public inc(name: string, val = 1, labels: LabelSet = {}) {
 		try {
-			// ensure either that this metric already exists, or if not
-			// create either a counter if `_total` suffix is found, or
-			// a gauge otherwise
+			// use the kind of the existing metric, or if there isn't one create
+			// either a counter if `_total` suffix is found, or a gauge otherwise
 			const kind =
 				this.meta[name]?.kind ??
 				(name.endsWith('_total') ? 'counter' : 'gauge');
-			const metric = this.ensureExists(kind, name, labels);
-			if (!this.checkMetricType(name, ['gauge', 'counter'])) {
+			// check before `ensureExists`, so that a described metric of another
+			// kind isn't created by a call which is then rejected
+			if (kind !== 'gauge' && kind !== 'counter') {
 				throw new MetricsGathererError(
 					`Tried to increment non-gauge, non-counter metric ${name}`,
 				);
 			}
-			(metric as MetricInstances['gauge' | 'counter']).inc(labels, val);
+			this.ensureExists(kind, name, labels).inc(labels, val);
 		} catch (e) {
 			this.err(e);
 		}
@@ -130,14 +130,13 @@ export class MetricsGatherer {
 	// decrement a gauge
 	public dec(name: string, val = 1, labels: LabelSet = {}) {
 		try {
-			// ensure either that this metric already exists, or if not, create a gauge
-			const gauge = this.ensureExists('gauge', name, labels);
-			if (!this.checkMetricType(name, ['gauge'])) {
+			// use the existing metric, or if there isn't one create a gauge
+			if ((this.meta[name]?.kind ?? 'gauge') !== 'gauge') {
 				throw new MetricsGathererError(
 					`Tried to decrement non-gauge metric ${name}`,
 				);
 			}
-			gauge.dec(labels, val);
+			this.ensureExists('gauge', name, labels).dec(labels, val);
 		} catch (e) {
 			this.err(e);
 		}
@@ -197,12 +196,9 @@ export class MetricsGatherer {
 	}
 
 	// check that a metric is of the given type(s)
-	public checkMetricType(name: string, kinds: string[]) {
-		try {
-			return kinds.includes(this.meta[name].kind);
-		} catch (e) {
-			this.err(e);
-		}
+	public checkMetricType(name: string, kinds: string[]): boolean {
+		const kind = this.meta[name]?.kind;
+		return kind != null && kinds.includes(kind);
 	}
 
 	public getMetric<T extends string = string>(
