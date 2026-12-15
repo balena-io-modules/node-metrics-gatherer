@@ -1,4 +1,25 @@
 - commits:
+    - subject: Support metric names which match `Object.prototype` properties
+      hash: b8a73eb22e5092a5efd8128c9b98a5669ecb191b
+      body: |
+        The metric and description maps were plain objects, so valid metric
+        names such as `constructor`, `toString` or `valueOf` resolved to
+        inherited properties: observing them failed silently, describing them
+        threw "tried to describe metric twice", and `exists()` threw a
+        `TypeError`. A metric named `__proto__` would have replaced the
+        prototype of the descriptions map.
+
+        Store the metrics in `Map`s, and make the public `meta` descriptions an
+        object without a prototype, as changing it to a `Map` would break
+        consumers that read it. Document that it will change in the next major.
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Pagan Gazzard
+  version: 8.0.9
+  title: ""
+  date: 2026-12-15T01:18:30.348Z
+- commits:
     - subject: Collect metrics before sending the status in `requestHandler`
       hash: 2ba45b2a12ffe77535816983b2835560abc8b804
       body: |
