@@ -11,13 +11,18 @@ import type {
 	CustomParams,
 	Kind,
 	LabelSet,
+	MetricInstances,
 	MetricsMap,
 	MetricsMetaMap,
 } from './types.ts';
 
 export class MetricsGathererError extends Error {}
 
-const constructors = {
+const constructors: {
+	[K in Kind]: new (
+		config: prometheus.MetricConfiguration<string> & CustomParams,
+	) => MetricInstances[K];
+} = {
 	gauge: prometheus.Gauge,
 	counter: prometheus.Counter,
 	summary: prometheus.Summary,
@@ -34,6 +39,13 @@ interface Describer {
 
 export class MetricsGatherer {
 	public internalErrorCount: number;
+	/**
+	 * The descriptions of the metrics, by name.
+	 *
+	 * This is currently an object without a prototype, so that names such as
+	 * `constructor` work. It will change to a `Map` in the next major version, so
+	 * avoid relying on its type.
+	 */
 	public meta: MetricsMetaMap;
 	private metrics: MetricsMap;
 	private defaultMetricsCollected: boolean;
@@ -47,13 +59,15 @@ export class MetricsGatherer {
 
 	private initState() {
 		try {
+			// no inherited properties, so that metric names such as `constructor` or
+			// `toString` aren't mistaken for existing metrics or descriptions
 			this.metrics = {
-				gauge: {},
-				counter: {},
-				histogram: {},
-				summary: {},
+				gauge: new Map(),
+				counter: new Map(),
+				histogram: new Map(),
+				summary: new Map(),
 			};
-			this.meta = {};
+			this.meta = Object.create(null);
 			this.internalErrorCount = 0;
 			// `clear()` unregisters the default metrics, so they can be collected again
 			this.defaultMetricsCollected = false;
@@ -88,8 +102,7 @@ export class MetricsGatherer {
 	// observe a gauge metric
 	public gauge(name: string, val: number, labels: LabelSet = {}) {
 		try {
-			this.ensureExists('gauge', name, labels);
-			this.metrics.gauge[name].set(labels, val);
+			this.ensureExists('gauge', name, labels).set(labels, val);
 		} catch (e) {
 			this.err(e);
 		}
@@ -104,17 +117,13 @@ export class MetricsGatherer {
 			const kind =
 				this.meta[name]?.kind ??
 				(name.endsWith('_total') ? 'counter' : 'gauge');
-			this.ensureExists(kind, name, labels);
+			const metric = this.ensureExists(kind, name, labels);
 			if (!this.checkMetricType(name, ['gauge', 'counter'])) {
 				throw new MetricsGathererError(
 					`Tried to increment non-gauge, non-counter metric ${name}`,
 				);
 			}
-			if (kind === 'gauge') {
-				this.metrics.gauge[name].inc(labels, val);
-			} else {
-				this.metrics.counter[name].inc(labels, val);
-			}
+			(metric as MetricInstances['gauge' | 'counter']).inc(labels, val);
 		} catch (e) {
 			this.err(e);
 		}
@@ -124,13 +133,13 @@ export class MetricsGatherer {
 	public dec(name: string, val = 1, labels: LabelSet = {}) {
 		try {
 			// ensure either that this metric already exists, or if not, create a gauge
-			this.ensureExists('gauge', name, labels);
+			const gauge = this.ensureExists('gauge', name, labels);
 			if (!this.checkMetricType(name, ['gauge'])) {
 				throw new MetricsGathererError(
 					`Tried to decrement non-gauge metric ${name}`,
 				);
 			}
-			this.metrics.gauge[name].dec(labels, val);
+			gauge.dec(labels, val);
 		} catch (e) {
 			this.err(e);
 		}
@@ -139,8 +148,7 @@ export class MetricsGatherer {
 	// observe a counter metric
 	public counter(name: string, val = 1, labels: LabelSet = {}) {
 		try {
-			this.ensureExists('counter', name, labels);
-			this.metrics.counter[name].inc(labels, val);
+			this.ensureExists('counter', name, labels).inc(labels, val);
 		} catch (e) {
 			this.err(e);
 		}
@@ -154,8 +162,10 @@ export class MetricsGatherer {
 		customParams: CustomParams = {},
 	) {
 		try {
-			this.ensureExists('summary', name, labels, customParams);
-			this.metrics.summary[name].observe(labels, val);
+			this.ensureExists('summary', name, labels, customParams).observe(
+				labels,
+				val,
+			);
 		} catch (e) {
 			this.err(e);
 		}
@@ -169,8 +179,10 @@ export class MetricsGatherer {
 		customParams: CustomParams = {},
 	) {
 		try {
-			this.ensureExists('histogram', name, labels, customParams);
-			this.metrics.histogram[name].observe(labels, val);
+			this.ensureExists('histogram', name, labels, customParams).observe(
+				labels,
+				val,
+			);
 		} catch (e) {
 			this.err(e);
 		}
@@ -199,7 +211,7 @@ export class MetricsGatherer {
 		name: string,
 	): prometheus.Metric<T> | undefined {
 		if (this.meta[name]) {
-			return this.metrics[this.meta[name].kind][name];
+			return this.metrics[this.meta[name].kind].get(name);
 		}
 	}
 
@@ -208,15 +220,16 @@ export class MetricsGatherer {
 	}
 
 	// used declaratively to ensure a given metric of a certain kind exists
-	private ensureExists(
-		kind: Kind,
+	private ensureExists<K extends Kind>(
+		kind: K,
 		name: string,
 		labels: LabelSet = {},
 		customParams: CustomParams = {},
 	) {
 		// if exists, bail early
-		if (this.metrics[kind][name] != null) {
-			return;
+		const existing = this.metrics[kind].get(name);
+		if (existing != null) {
+			return existing;
 		}
 		// if no meta, describe by default to satisfy prometheus
 		if (!this.meta[name]) {
@@ -232,13 +245,15 @@ export class MetricsGatherer {
 			);
 		}
 		// create prometheus.Metric instance
-		this.metrics[kind][name] = new constructors[kind]({
+		const metric = new constructors[kind]({
 			name,
 			help: this.meta[name].help,
 			labelNames: Object.keys(labels),
 			...customParams,
 			...this.meta[name].customParams,
 		});
+		this.metrics[kind].set(name, metric);
+		return metric;
 	}
 
 	// reset the metrics or only a given metric if name supplied
