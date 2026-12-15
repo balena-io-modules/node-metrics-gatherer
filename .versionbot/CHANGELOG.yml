@@ -1,4 +1,27 @@
 - commits:
+    - subject: Stop labelling every API arrival with the first request's outcome
+      hash: c6380a9ffa7d43fb215f3c8202b79780db99d165
+      body: |
+        The arrival counter was given `req._metrics_gatherer.labels`, which the
+        client library stores by reference the first time it sees a combination
+        of label values. That object later gains `state`, `statusCode` and any
+        labels set by other middleware, so every arrival was reported under
+        whatever the first request after startup or `reset()` ended with: with a
+        500 first, all arrivals showed up as `statusCode="500"`. The existing
+        test only passed because of this.
+
+        Pass copies of the labels, both to the arrival counter and to the
+        histograms observed when the request finishes. Arrivals are now counted
+        without labels, as nothing is known about the outcome when a request
+        arrives.
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Pagan Gazzard
+  version: 8.0.7
+  title: ""
+  date: 2026-12-15T00:43:22.997Z
+- commits:
     - subject: Close the API test's server instead of listening on a fixed port
       hash: d6c9977a4fe4b2a3d8f6fc476c736b6866aacfb9
       body: >
