@@ -1,4 +1,16 @@
 - commits:
+    - subject: Update dependency mocha to v12
+      hash: 15fb2f26f548afd0899e5e2bef34a33886361705
+      body: |
+        Update mocha from 11.7.6 to 12.0.3
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: balena-renovate[bot]
+  version: 8.0.13
+  title: ""
+  date: 2026-12-15T02:11:08.455Z
+- commits:
     - subject: Label API requests as aborted unless their response was fully sent
       hash: 6df20a0d53c6fcc709f48e248cb86f0daf072a74
       body: |
