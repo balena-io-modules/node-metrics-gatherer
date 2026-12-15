@@ -1,4 +1,37 @@
 - commits:
+    - subject: Parse histogram bucket env vars as sorted, de-duplicated numbers
+      hash: c9320633c4210df5629b7e5b8572c1c1d47a7693
+      body: >
+        `NODE_METRICS_GATHERER_LATENCY_BUCKETS` and
+
+        `NODE_METRICS_GATHERER_BYTES_RW_BUCKETS` were parsed with `parseInt`,
+
+        which truncated fractional boundaries ("0.5,2.5,10" became `[0, 2,
+        10]`),
+
+        turned empty or non-numeric entries into `NaN`, and kept the given
+        order,
+
+        which the client library relies on. An empty value produced `[NaN]`
+
+        rather than falling back to the default.
+
+
+        Parse with `Number`, ignore invalid entries (logging them via `debug`),
+
+        sort and de-duplicate, and fall back to the default when no valid
+
+        boundaries remain. The defaults are normalised the same way, so a
+
+        rounding change can't reintroduce duplicate boundaries.
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Pagan Gazzard
+  version: 8.0.10
+  title: ""
+  date: 2026-12-15T01:22:22.138Z
+- commits:
     - subject: Support metric names which match `Object.prototype` properties
       hash: b8a73eb22e5092a5efd8128c9b98a5669ecb191b
       body: |
