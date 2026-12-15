@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import onFinished from 'on-finished';
 
 import type { MetricsGatherer } from '../../metrics-gatherer.ts';
+import type { LabelSet } from '../../types.ts';
 import { describeAPIMetricsOnce } from './describe.ts';
 
 export const collectAPIMetrics = (
@@ -28,50 +29,45 @@ export const collectAPIMetrics = (
 	// `.connection` on Request objects) are re-used by express, and so
 	// connection.bytesRead will, at the very start of the request, give us the
 	// bytesRead/bytesWritten by the last request to use the same net.Socket object.
-	const observeBytesRW = (req: Request): (() => void) => {
+	const observeBytesRW = (req: Request): ((labels: LabelSet) => void) => {
 		const bytesReadPreviously =
 			req.connection._metrics_gatherer!.bytesRead ?? 0;
 		const bytesWrittenPreviously =
 			req.connection._metrics_gatherer!.bytesWritten ?? 0;
-		return () => {
+		return (labels) => {
 			const bytesReadDelta = req.connection.bytesRead - bytesReadPreviously;
 			const bytesWrittenDelta =
 				req.connection.bytesWritten - bytesWrittenPreviously;
 			req.connection._metrics_gatherer!.bytesRead = req.connection.bytesRead;
 			req.connection._metrics_gatherer!.bytesWritten =
 				req.connection.bytesWritten;
-			metrics.histogram(
-				'api_bytes_read',
-				bytesReadDelta,
-				req._metrics_gatherer.labels,
-			);
-			metrics.histogram(
-				'api_bytes_written',
-				bytesWrittenDelta,
-				req._metrics_gatherer.labels,
-			);
+			metrics.histogram('api_bytes_read', bytesReadDelta, labels);
+			metrics.histogram('api_bytes_written', bytesWrittenDelta, labels);
 		};
 	};
 
 	// observe the request latency using process.hrtime
-	const observeLatency = (req: Request): (() => void) => {
+	const observeLatency = (): ((labels: LabelSet) => void) => {
 		const t0 = process.hrtime();
-		return () => {
+		return (labels) => {
 			const dt = process.hrtime(t0);
 			const duration = dt[0] * 1000 + dt[1] / 1e6;
-			metrics.histogram(
-				'api_latency_milliseconds',
-				duration,
-				req._metrics_gatherer.labels,
-			);
+			metrics.histogram('api_latency_milliseconds', duration, labels);
 		};
 	};
 
 	// attach a middleware to all requests to observe various metrics
+	//
+	// The client library keeps a reference to the labels object it is given the
+	// first time it sees a combination of label values, so only ever pass it
+	// copies: `req._metrics_gatherer.labels` is modified as the request is
+	// handled, which would otherwise change the labels of recorded series.
 	return (req: Request, res: Response, next: NextFunction) => {
 		modifyReq(req);
-		metrics.counter('api_arrival_total', 1, req._metrics_gatherer.labels);
-		const onFinishFuncs = [observeBytesRW(req), observeLatency(req)];
+		metrics.counter('api_arrival_total', 1, {
+			...req._metrics_gatherer.labels,
+		});
+		const onFinishFuncs = [observeBytesRW(req), observeLatency()];
 		onFinished(res, () => {
 			req._metrics_gatherer.labels.state = req.aborted
 				? 'aborted'
@@ -79,8 +75,9 @@ export const collectAPIMetrics = (
 			req._metrics_gatherer.labels.statusCode = res.statusCode
 				? String(res.statusCode)
 				: '';
+			const labels = { ...req._metrics_gatherer.labels };
 			for (const f of onFinishFuncs) {
-				f();
+				f(labels);
 			}
 		});
 		next();
