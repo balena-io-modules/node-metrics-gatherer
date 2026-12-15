@@ -1,4 +1,24 @@
 - commits:
+    - subject: Label API requests as aborted unless their response was fully sent
+      hash: 6df20a0d53c6fcc709f48e248cb86f0daf072a74
+      body: |
+        The `state` label used `req.aborted`, which only covers the request
+        stream: a client that disconnected after sending a complete request, or
+        while still uploading its body, was labelled `state="completed"`.
+        Requests aborted before any response was started were also labelled
+        `statusCode="200"`, as that is the default `res.statusCode`.
+
+        Use `res.writableFinished` to tell whether the response was fully sent,
+        and leave `statusCode` empty when no response headers were sent. This
+        also drops the use of `req.aborted`, which Node has deprecated.
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Pagan Gazzard
+  version: 8.0.12
+  title: ""
+  date: 2026-12-15T02:00:12.064Z
+- commits:
     - subject: Check the metric kind before creating it in `inc()` and `dec()`
       hash: ae70d5de611fa28660f213b9303bc1a93046aa9a
       body: |
