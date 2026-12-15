@@ -1,4 +1,23 @@
 - commits:
+    - subject: Check the metric kind before creating it in `inc()` and `dec()`
+      hash: ae70d5de611fa28660f213b9303bc1a93046aa9a
+      body: |
+        `inc()` on a described but not yet used histogram or summary created the
+        metric before rejecting the call, so it appeared in the output with
+        zeroed values. `checkMetricType()` threw internally for unknown names,
+        counting an internal error and returning `undefined`.
+
+        Work out and check the kind first, then create the metric, and have
+        `checkMetricType()` return `false` for unknown names. This also drops
+        repeated lookups and an array allocation from each `inc()` call.
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Pagan Gazzard
+  version: 8.0.11
+  title: ""
+  date: 2026-12-15T01:33:47.600Z
+- commits:
     - subject: Parse histogram bucket env vars as sorted, de-duplicated numbers
       hash: c9320633c4210df5629b7e5b8572c1c1d47a7693
       body: >
