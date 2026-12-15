@@ -1,4 +1,18 @@
 - commits:
+    - subject: Move `@types/debug` and `@types/on-finished` to dev dependencies
+      hash: e5b4d9622ec5365fe876be552e8d35b42a0788a6
+      body: |
+        The published type declarations only reference `express` and
+        `@prometheus-io/client`, so consumers installing the package don't need
+        the types for `debug` or `on-finished`.
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Pagan Gazzard
+  version: 8.0.5
+  title: ""
+  date: 2026-12-15T00:17:42.168Z
+- commits:
     - subject: Update dependency @balena/lint to v11
       hash: 6a2c09a69c3badd5d5ecdf6b5d04fab3a9dd8f3e
       body: |
