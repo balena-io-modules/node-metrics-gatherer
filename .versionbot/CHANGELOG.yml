@@ -1,4 +1,26 @@
 - commits:
+    - subject: Collect metrics before sending the status in `requestHandler`
+      hash: 2ba45b2a12ffe77535816983b2835560abc8b804
+      body: |
+        `requestHandler` wrote a 200 status line before awaiting
+        `register.metrics()` and had no error handling. If any registered
+        metric's `collect()` threw, Express 4 left the rejected promise
+        unhandled, which terminates the process under Node's default
+        `--unhandled-rejections=throw`, and Express 5 could only destroy the
+        socket after the 200 had been sent.
+
+        Await the metrics first, and respond with a 500 and count an internal
+        error on failure, as `aggregateRequestHandler` already does. Also send
+        the registry's own content type, which includes the exposition format
+        version, instead of a bare `text/plain`.
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Pagan Gazzard
+  version: 8.0.8
+  title: ""
+  date: 2026-12-15T00:50:12.857Z
+- commits:
     - subject: Stop labelling every API arrival with the first request's outcome
       hash: c6380a9ffa7d43fb215f3c8202b79780db99d165
       body: |
