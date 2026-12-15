@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import 'mocha';
 
-import { bytesRWBuckets, latencyBuckets } from '../src/config.ts';
+import { bytesRWBuckets, latencyBuckets, parseBuckets } from '../src/config.ts';
 
 // @prometheus-io/client exports buckets in the order given, so a repeated or
 // out-of-order boundary produces inconsistent cumulative counts
@@ -31,6 +31,26 @@ describe('Config', () => {
 
 		it('should be strictly increasing', () => {
 			expectStrictlyIncreasing(bytesRWBuckets);
+		});
+	});
+
+	describe('parseBuckets', () => {
+		it('should keep fractional boundaries', () => {
+			expect(parseBuckets('0.5,2.5,10')).to.eql([0.5, 2.5, 10]);
+		});
+
+		it('should sort and de-duplicate boundaries', () => {
+			expect(parseBuckets('10,4,4,1')).to.eql([1, 4, 10]);
+		});
+
+		it('should ignore whitespace, empty and non-numeric entries', () => {
+			expect(parseBuckets(' 10, 5,,abc')).to.eql([5, 10]);
+		});
+
+		it('should fall back to the default when there are no valid boundaries', () => {
+			expect(parseBuckets(undefined)).to.equal(undefined);
+			expect(parseBuckets('')).to.equal(undefined);
+			expect(parseBuckets('abc')).to.equal(undefined);
 		});
 	});
 });
