@@ -69,12 +69,15 @@ export const collectAPIMetrics = (
 		});
 		const onFinishFuncs = [observeBytesRW(req), observeLatency()];
 		onFinished(res, () => {
-			req._metrics_gatherer.labels.state = req.aborted
-				? 'aborted'
-				: 'completed';
-			req._metrics_gatherer.labels.statusCode = res.statusCode
-				? String(res.statusCode)
-				: '';
+			// check whether the response was fully sent, as `req.aborted` misses
+			// clients which disconnect after sending their whole request, or while
+			// still uploading its body
+			req._metrics_gatherer.labels.state = res.writableFinished
+				? 'completed'
+				: 'aborted';
+			// `res.statusCode` defaults to 200 even if no response was started
+			req._metrics_gatherer.labels.statusCode =
+				res.headersSent && res.statusCode ? String(res.statusCode) : '';
 			const labels = { ...req._metrics_gatherer.labels };
 			for (const f of onFinishFuncs) {
 				f(labels);
