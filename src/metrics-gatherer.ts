@@ -263,8 +263,18 @@ export class MetricsGatherer {
 			if (authTest && !authTest(req)) {
 				return res.status(403).send();
 			}
-			res.writeHead(200, { 'Content-Type': 'text/plain' });
-			res.end(await prometheus.register.metrics());
+			try {
+				// collect before sending the status, so that a failure can still be
+				// reported as an error rather than leaving a 200 response unfinished
+				const metrics = await prometheus.register.metrics();
+				res.writeHead(200, {
+					'Content-Type': prometheus.register.contentType,
+				});
+				res.end(metrics);
+			} catch (err) {
+				this.err(err);
+				res.status(500).send();
+			}
 		};
 	}
 
