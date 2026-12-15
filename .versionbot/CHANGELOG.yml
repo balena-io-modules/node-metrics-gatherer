@@ -1,4 +1,30 @@
 - commits:
+    - subject: Close the API test's server instead of listening on a fixed port
+      hash: d6c9977a4fe4b2a3d8f6fc476c736b6866aacfb9
+      body: >
+        The API test listened on port 3001 (or `$PORT`) but sent its requests
+
+        through `chai.request(app).keepOpen()`, which starts its own server on
+        an
+
+        ephemeral port, and never closed that. Mocha's `--exit` hid the open
+
+        handles: without it the test run never finished.
+
+
+        Drop the unused listener and close the requester afterwards, so the
+
+        tests no longer need a free port 3001 and exit by themselves, and drop
+
+        `--exit` from the `test` script.
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Pagan Gazzard
+  version: 8.0.6
+  title: ""
+  date: 2026-12-15T00:21:55.288Z
+- commits:
     - subject: Move `@types/debug` and `@types/on-finished` to dev dependencies
       hash: e5b4d9622ec5365fe876be552e8d35b42a0788a6
       body: |
