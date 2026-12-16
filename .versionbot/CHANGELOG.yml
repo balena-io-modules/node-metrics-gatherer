@@ -1,4 +1,20 @@
 - commits:
+    - subject: Use `req.socket` instead of the deprecated `req.connection`
+      hash: 244cfe6a46c910c7aa07f55638851dd663434148
+      body: |
+        `request.connection` has been deprecated since Node 13 (DEP0133) in
+        favour of `request.socket`, which is the same object.
+
+        Also add a test that a request on a reused keep-alive connection only
+        counts its own bytes, which is what the per-socket bookkeeping is for.
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Pagan Gazzard
+  version: 8.0.14
+  title: ""
+  date: 2026-12-16T05:53:43.762Z
+- commits:
     - subject: Update dependency mocha to v12
       hash: 15fb2f26f548afd0899e5e2bef34a33886361705
       body: |
