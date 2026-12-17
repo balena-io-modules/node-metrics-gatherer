@@ -1,6 +1,6 @@
 {
   "name": "@balena/node-metrics-gatherer",
-  "version": "8.0.14",
+  "version": "8.1.0",
   "description": "gather / export prometheus metrics easily in nodejs",
   "main": "out/index.js",
   "type": "module",
@@ -51,6 +51,6 @@
     "typescript": "6.0.3"
   },
   "versionist": {
-    "publishedAt": "2026-12-16T05:53:43.823Z"
+    "publishedAt": "2026-12-17T14:28:04.083Z"
   }
 }

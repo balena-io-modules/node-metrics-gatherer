@@ -1,4 +1,25 @@
 - commits:
+    - subject: Fail closed unless a metrics auth test returns `true`
+      hash: 5ce9ae17df5af1d8023772cab2250f5b1873976b
+      body: |
+        `if (authTest && !authTest(req))` let any truthy return value through.
+        An async auth test returns a promise, which is always truthy, so the
+        metrics were served even when it resolved to `false`. TypeScript callers
+        were protected by the `boolean` return type, but JavaScript callers were
+        not, and neither were auth tests returning other truthy values.
+
+        Await the auth test and only serve the metrics when it returns exactly
+        `true`, in both `requestHandler` and `aggregateRequestHandler`, so auth
+        tests may now be async. An auth test that throws now gets a 500 and
+        counts an internal error, rather than being left to Express.
+      footer:
+        Change-type: minor
+        change-type: minor
+      author: Pagan Gazzard
+  version: 8.1.0
+  title: ""
+  date: 2026-12-17T14:28:04.012Z
+- commits:
     - subject: Use `req.socket` instead of the deprecated `req.connection`
       hash: 244cfe6a46c910c7aa07f55638851dd663434148
       body: |
