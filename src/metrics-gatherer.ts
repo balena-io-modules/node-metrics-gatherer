@@ -266,13 +266,22 @@ export class MetricsGatherer {
 		}
 	}
 
+	// only an explicit `true` (or a promise of one) grants access, so that an
+	// auth test which returns any other truthy value, or nothing, fails closed
+	private async isAuthorized(
+		req: express.Request,
+		authTest?: AuthTestFunc,
+	): Promise<boolean> {
+		return authTest == null || (await authTest(req)) === true;
+	}
+
 	// create an express request handler given an auth test function
 	public requestHandler(authTest?: AuthTestFunc): express.Handler {
 		return async (req: express.Request, res: express.Response) => {
-			if (authTest && !authTest(req)) {
-				return res.status(403).send();
-			}
 			try {
+				if (!(await this.isAuthorized(req, authTest))) {
+					return res.status(403).send();
+				}
 				// collect before sending the status, so that a failure can still be
 				// reported as an error rather than leaving a 200 response unfinished
 				const metrics = await prometheus.register.metrics();
@@ -295,10 +304,10 @@ export class MetricsGatherer {
 	public aggregateRequestHandler(authTest?: AuthTestFunc): express.Handler {
 		const aggregatorRegistry = new prometheus.ClusterRegistry();
 		return async (req, res) => {
-			if (authTest && !authTest(req)) {
-				return res.status(403).send();
-			}
 			try {
+				if (!(await this.isAuthorized(req, authTest))) {
+					return res.status(403).send();
+				}
 				const metrics = await aggregatorRegistry.clusterMetrics();
 				res.set('Content-Type', aggregatorRegistry.contentType);
 				res.send(metrics);
