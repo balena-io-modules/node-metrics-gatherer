@@ -2,7 +2,6 @@ import type { NextFunction, Request, Response } from 'express';
 import onFinished from 'on-finished';
 
 import type { MetricsGatherer } from '../../metrics-gatherer.ts';
-import type { LabelSet } from '../../types.ts';
 import { describeAPIMetricsOnce } from './describe.ts';
 
 export const collectAPIMetrics = (
@@ -20,40 +19,6 @@ export const collectAPIMetrics = (
 		req.socket._metrics_gatherer ??= {};
 	};
 
-	// A specific sequence of steps is used to keep track of the changing values of
-	// req.socket.bytesRead and req.socket.bytesWritten
-	//
-	// These two quantities are observed when the request arrives and when it
-	// has finished to subtract the difference, rather than simply observing them
-	// when the request has finished, because the net.Socket objects (as
-	// `.socket` on Request objects) are re-used by express, and so
-	// socket.bytesRead will, at the very start of the request, give us the
-	// bytesRead/bytesWritten by the last request to use the same net.Socket object.
-	const observeBytesRW = (req: Request): ((labels: LabelSet) => void) => {
-		const bytesReadPreviously = req.socket._metrics_gatherer!.bytesRead ?? 0;
-		const bytesWrittenPreviously =
-			req.socket._metrics_gatherer!.bytesWritten ?? 0;
-		return (labels) => {
-			const bytesReadDelta = req.socket.bytesRead - bytesReadPreviously;
-			const bytesWrittenDelta =
-				req.socket.bytesWritten - bytesWrittenPreviously;
-			req.socket._metrics_gatherer!.bytesRead = req.socket.bytesRead;
-			req.socket._metrics_gatherer!.bytesWritten = req.socket.bytesWritten;
-			metrics.histogram('api_bytes_read', bytesReadDelta, labels);
-			metrics.histogram('api_bytes_written', bytesWrittenDelta, labels);
-		};
-	};
-
-	// observe the request latency using process.hrtime
-	const observeLatency = (): ((labels: LabelSet) => void) => {
-		const t0 = process.hrtime();
-		return (labels) => {
-			const dt = process.hrtime(t0);
-			const duration = dt[0] * 1000 + dt[1] / 1e6;
-			metrics.histogram('api_latency_milliseconds', duration, labels);
-		};
-	};
-
 	// attach a middleware to all requests to observe various metrics
 	//
 	// The client library keeps a reference to the labels object it is given the
@@ -65,8 +30,22 @@ export const collectAPIMetrics = (
 		metrics.counter('api_arrival_total', 1, {
 			...req._metrics_gatherer.labels,
 		});
-		const onFinishFuncs = [observeBytesRW(req), observeLatency()];
+		const startTime = performance.now();
+		// A specific sequence of steps is used to keep track of the changing values
+		// of req.socket.bytesRead and req.socket.bytesWritten
+		//
+		// These two quantities are observed when the request arrives and when it
+		// has finished to subtract the difference, rather than simply observing
+		// them when the request has finished, because the net.Socket objects (as
+		// `.socket` on Request objects) are re-used by express, and so
+		// socket.bytesRead will, at the very start of the request, give us the
+		// bytesRead/bytesWritten by the last request to use the same net.Socket
+		// object.
+		const socketBytes = req.socket._metrics_gatherer!;
+		const bytesReadPreviously = socketBytes.bytesRead ?? 0;
+		const bytesWrittenPreviously = socketBytes.bytesWritten ?? 0;
 		onFinished(res, () => {
+			const duration = performance.now() - startTime;
 			// check whether the response was fully sent, as `req.aborted` misses
 			// clients which disconnect after sending their whole request, or while
 			// still uploading its body
@@ -77,9 +56,20 @@ export const collectAPIMetrics = (
 			req._metrics_gatherer.labels.statusCode =
 				res.headersSent && res.statusCode ? String(res.statusCode) : '';
 			const labels = { ...req._metrics_gatherer.labels };
-			for (const f of onFinishFuncs) {
-				f(labels);
-			}
+			const { bytesRead, bytesWritten } = req.socket;
+			socketBytes.bytesRead = bytesRead;
+			socketBytes.bytesWritten = bytesWritten;
+			metrics.histogram(
+				'api_bytes_read',
+				bytesRead - bytesReadPreviously,
+				labels,
+			);
+			metrics.histogram(
+				'api_bytes_written',
+				bytesWritten - bytesWrittenPreviously,
+				labels,
+			);
+			metrics.histogram('api_latency_milliseconds', duration, labels);
 		});
 		next();
 	};
