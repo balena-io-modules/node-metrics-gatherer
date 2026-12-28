@@ -1,4 +1,30 @@
 - commits:
+    - subject: Observe all API metrics from a single closure per request
+      hash: c39a285474eae9dae9817e8cb27698002a2168ea
+      body: >
+        Replace the two observer closures (and the array holding them) created
+
+        for every request with one `onFinished` callback, and time requests with
+
+        `performance.now()` instead of the legacy `process.hrtime()` tuple API.
+
+
+        In an in-process HTTP benchmark (20k keep-alive requests, 32 concurrent,
+
+        3 interleaved runs each) throughput was ~21.0k req/s against ~20.6k
+        req/s
+
+        before, which is within the run-to-run noise, so this is mainly a
+
+        simplification rather than a measurable speed-up.
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Pagan Gazzard
+  version: 8.1.1
+  title: ""
+  date: 2026-12-28T03:23:51.036Z
+- commits:
     - subject: Fail closed unless a metrics auth test returns `true`
       hash: 5ce9ae17df5af1d8023772cab2250f5b1873976b
       body: |
